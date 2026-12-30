@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>A2G: Do We Need Agents at Test Time? Rethinking Agentic VLN</title>
+  <meta name="description" content="A2G (Agents to Graphs) shifts multi-agent reasoning from online decision-making to offline policy-graph compilation, achieving 82.1% SR on monocular R2R-CE, 84.2% zero-shot SR on RxR-CE, and closed-loop Unitree G1 humanoid navigation with zero online agent calls.">
+  <meta name="author" content="Liwei Zhu, Sen Wang, Leyan Zhou, Yunfei Bao, Miao Kang, Jie Wang, Sanping Zhou">
+
+  <!-- Editorial Typography matching PEAR Blog + Clean Academic Header -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css?v=20261230a">
+</head>
+<body>
+
+<!-- ========================================================================
+     Floating Navigation Bar (DeepMind Transparent Over Hero -> Solid White)
+     ======================================================================== -->
+<div class="top over-dark" id="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="brand-dot" aria-hidden="true">
+        <i style="background:#1C9C8C"></i>
+        <i style="background:#23408E"></i>
+        <i style="background:#E48A0A"></i>
+        <i style="background:#7A4CA5"></i>
+      </span>
+      A2G
+    </a>
+
+    <div class="tocb" id="tocb">
+      <button class="tocb-b" id="tocb-btn" type="button" aria-expanded="false" aria-controls="tocb-panel">
+        <svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>
+        Contents
+      </button>
+      <div class="tocb-p" id="tocb-panel" role="navigation" aria-label="Contents" hidden>
+        <ol>
+          <li><a href="#tldr"><span>0</span>TL;DR &amp; Overview</a></li>
+          <li><a href="#method"><span>1</span>How A2G Works</a></li>
+          <li><a href="#compilation"><span>2</span>Offline Multi-Agent Compilation</a></li>
+          <li><a href="#instructions"><span>3</span>Dynamic Adaptation on Frozen G*</a></li>
+          <li><a href="#results"><span>4</span>Benchmarks &amp; Ablations</a></li>
+          <li><a href="#efficiency"><span>5</span>Deployment Efficiency &amp; Cost</a></li>
+          <li><a href="#real-world"><span>6</span>Real-World Unitree G1</a></li>
+          <li><a href="#bibtex"><span>7</span>BibTeX</a></li>
+        </ol>
+      </div>
+    </div>
+
+    <nav aria-label="Primary">
+      <a href="#method">Method</a>
+      <a href="#instructions">Adaptation</a>
+      <a href="#results">Results</a>
+      <a href="#efficiency">Efficiency</a>
+      <a href="#real-world">Unitree G1</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+  <div class="read-prog" id="read-prog" aria-hidden="true"><i></i></div>
+</div>
+
+<!-- ========================================================================
+     DeepMind-Style Full-Screen Scroll-Driven 1 -> 4 -> 16 Hero Video Showcase
+     ======================================================================== -->
+<header class="hero-runway" id="top">
+  <div class="hero-sticky" id="hero-sticky">
+    <!-- 16-Video GPU-Transformed Split Stage (populated from HERO_WALL_CLIPS) -->
+    <div class="wall-stage" aria-label="1 to 4 to 16 simultaneous A2G navigation environments">
+      <div class="wall-grid" id="wall-grid"></div>
+    </div>
+
+    <!-- Cinematic Vignette Scrim (strong on 1x1 hero for legibility, light on 2x2 & 4x4) -->
+    <div class="wall-scrim" id="wall-scrim" aria-hidden="true"></div>
+
+    <!-- Phase 1 (1x1): DeepMind-Style Minimalist Extra-Large Cover Header -->
+    <div class="cover-overlay" id="cover-overlay">
+      <div class="cover-inner">
+        <div class="cover-eyebrow">
+          <span class="cover-dot"></span>
+          A2G · Agents to Graphs · 0 Online Agent Calls
+        </div>
+        <h1 class="cover-title">
+          Do We Need Agents at Test Time?
+          <span class="cover-sub">Rethinking Agentic Vision-and-Language Navigation</span>
+        </h1>
+
+        <div class="cover-authors">
+          <span>Liwei Zhu<sup>1</sup></span>
+          <span>Sen Wang<sup>1,†</sup></span>
+          <span>Leyan Zhou<sup>1</sup></span>
+          <span>Yunfei Bao<sup>1</sup></span>
+          <span>Miao Kang<sup>1</sup></span>
+          <span>Jie Wang<sup>2</sup></span>
+          <span>Sanping Zhou<sup>1,*</sup></span>
+        </div>
+        <div class="cover-affil">
+          <span><sup>1</sup>Institute of Artificial Intelligence and Robotics, Xi'an Jiaotong University</span>
+          <span><sup>2</sup>University of Science and Technology of China</span>
+        </div>
+        <div class="cover-notes"><sup>†</sup>Project leader &nbsp;·&nbsp; <sup>*</sup>Corresponding author</div>
+
+        <div class="cover-buttons">
+          <a href="assets/A2G_arxiv.pdf" target="_blank" rel="noopener noreferrer" class="btn-cover primary">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Paper
+          </a>
+          <a href="https://github.com/Liwei-Zhu/A2G" target="_blank" rel="noopener noreferrer" class="btn-cover">
+            <svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+            Code
+          </a>
+          <a href="#demo-teaser" class="btn-cover">
+            <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Real-World Demo
+          </a>
+          <a href="#bibtex" class="btn-cover">
+            <svg viewBox="0 0 24 24"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
+            BibTeX
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phases 2 & 3 Floating Stage Caption -->
+    <div class="wall-stage-cap" id="wall-stage-cap" aria-live="polite">
+      <span class="cap-dot"></span>
+      <span id="wall-stage-text">4 Real-World Unitree G1 Rollouts · 1 Frozen Policy Graph G* · 0 Online Calls</span>
+    </div>
+
+    <!-- Minimalist Frosted Progress & Skip Dock (Auto 1 -> 4 -> 16 -> Paper; scroll to fast-forward) -->
+    <div class="wall-dock" id="wall-dock">
+      <div class="wall-prog-wrap" aria-hidden="true">
+        <div class="wall-prog-fill" id="wall-prog-fill"></div>
+      </div>
+      <span class="wall-hint">Scroll to fast-forward</span>
+      <a class="wall-skip" id="wall-skip" href="#tldr">
+        <span>Enter Paper</span>
+        <svg viewBox="0 0 16 16"><path d="M8 3v10M4 9l4 4 4-4"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ========================================================================
+     Floating Left Reading Sidebar (Scroll-Spy TOC · Fades in Past Hero)
+     ======================================================================== -->
+<aside class="side-toc" id="side-toc" aria-label="On this page">
+  <div class="stoc-head">
+    <span>On This Page</span>
+    <b id="side-toc-pct">0%</b>
+  </div>
+  <div class="stoc-prog" aria-hidden="true"><i id="side-toc-bar"></i></div>
+  <ol>
+    <li><a href="#tldr" data-sec="tldr"><span class="stoc-n">0</span>TL;DR &amp; Overview</a></li>
+    <li><a href="#method" data-sec="method"><span class="stoc-n">1</span>How A2G Works</a></li>
+    <li><a href="#compilation" data-sec="compilation"><span class="stoc-n">2</span>Offline Compilation</a></li>
+    <li><a href="#instructions" data-sec="instructions"><span class="stoc-n">3</span>Dynamic Adaptation</a></li>
+    <li><a href="#results" data-sec="results"><span class="stoc-n">4</span>Benchmarks &amp; Ablations</a></li>
+    <li><a href="#efficiency" data-sec="efficiency"><span class="stoc-n">5</span>Efficiency &amp; Cost</a></li>
+    <li><a href="#real-world" data-sec="real-world"><span class="stoc-n">6</span>Real-World Unitree G1</a></li>
+    <li><a href="#bibtex" data-sec="bibtex"><span class="stoc-n">7</span>BibTeX</a></li>
+  </ol>
+</aside>
+
+<!-- ========================================================================
+     TL;DR & Overview
+     ======================================================================== -->
+<main class="article">
+  <section class="chap chap-first" id="tldr">
+    <div class="wrap sec">
+      <!-- Permanent Academic Header (Always Visible After Opening Video Transitions to Paper) -->
+      <div class="paper-head">
+        <div class="ph-eyebrow">A2G · Agents to Graphs · Zero Online Agent Calls</div>
+        <h1 class="ph-title">
+          Do We Need Agents at Test Time?
+          <span class="ph-sub">Rethinking Agentic Vision-and-Language Navigation</span>
+        </h1>
+        <div class="ph-authors">
+          <span>Liwei Zhu<sup>1</sup></span>
+          <span>Sen Wang<sup>1,†</sup></span>
+          <span>Leyan Zhou<sup>1</sup></span>
+          <span>Yunfei Bao<sup>1</sup></span>
+          <span>Miao Kang<sup>1</sup></span>
+          <span>Jie Wang<sup>2</sup></span>
+          <span>Sanping Zhou<sup>1,*</sup></span>
+        </div>
+        <div class="ph-affil">
+          <span><sup>1</sup>Institute of Artificial Intelligence and Robotics, Xi'an Jiaotong University</span>
+          <span><sup>2</sup>University of Science and Technology of China</span>
+        </div>
+        <div class="ph-notes"><sup>†</sup>Project leader &nbsp;·&nbsp; <sup>*</sup>Corresponding author</div>
+        <div class="ph-buttons">
+          <a href="assets/A2G_arxiv.pdf" target="_blank" rel="noopener noreferrer" class="btn-ph primary">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Paper
+          </a>
+          <a href="https://github.com/Liwei-Zhu/A2G" target="_blank" rel="noopener noreferrer" class="btn-ph">
+            <svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+            Code
+          </a>
+          <a href="#demo-teaser" class="btn-ph">
+            <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Real-World Demo
+          </a>
+          <a href="#bibtex" class="btn-ph">
+            <svg viewBox="0 0 24 24"><path d="M7 7h10M7 12h10M7 17h6"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
+            BibTeX
+          </a>
+        </div>
+        <a class="ph-release" href="https://github.com/Liwei-Zhu/A2G" target="_blank" rel="noopener noreferrer">
+          <span class="ph-rel-tag">Open Source Coming Soon</span>
+          <span>Full codebase, <b>complete Unitree G1 humanoid real-world deployment code</b>, weights &amp; experiment logs →</span>
+        </a>
+      </div>
+
+      <h2 class="h">TL;DR</h2>
+      <div class="tldr-callout">
+        <span class="tldr-callout-badge">Core Insight · Zero Online Agent Calls</span>
+        <p class="stand">
+          Existing agentic VLN systems query a planning LLM at test time—paying seconds of latency and hundreds of thousands of tokens per episode. <b>A2G (Agents to Graphs)</b> compiles multi-agent reasoning once offline into a frozen, reusable policy graph <b>G*</b> that adapts dynamically at deployment with <b>zero online agent calls</b>.
+        </p>
+      </div>
+      <p class="lead">
+        While navigation instructions and layouts vary, high-level decision logic—when to cruise, probe ambiguous junctions, recover from stalls, and verify arrival—repeats across tasks. Using only <b>5% of the R2R-CE training split</b> and keeping all underlying VLN weights frozen, A2G achieves state-of-the-art monocular navigation on R2R-CE, transfers zero-shot to RxR-CE and stronger backbones, and runs closed-loop on a real Unitree G1 humanoid robot.
+      </p>
+
+      <div class="hl-grid rise">
+        <a class="hl-card" href="#results">
+          <div class="hl-k">R2R-CE Val-Unseen <span>→</span></div>
+          <div class="hl-val emerald">82.1% SR</div>
+          <div class="hl-desc">73.9% SPL · 88.2% OSR · 2.31 m NE with monocular RGB (only 5% R2R training split).</div>
+          <div class="hl-bar"><i style="width:82.1%;background:#059669;--d:40ms"></i></div>
+        </a>
+        <a class="hl-card" href="#results">
+          <div class="hl-k">RxR-CE Zero-Shot <span>→</span></div>
+          <div class="hl-val navy">84.2% SR</div>
+          <div class="hl-desc">71.7% SPL · 89.3% OSR · 2.19 m NE · direct transfer with zero RxR training data.</div>
+          <div class="hl-bar"><i style="width:84.2%;background:#23408E;--d:90ms"></i></div>
+        </a>
+        <a class="hl-card" href="#efficiency">
+          <div class="hl-k">Online Agent Calls <span>→</span></div>
+          <div class="hl-val teal">0 Calls</div>
+          <div class="hl-desc">100% agent-free execution vs. 3.9–10.7 online planner calls/ep.</div>
+          <div class="hl-bar"><i style="width:100%;background:#1C9C8C;--d:140ms"></i></div>
+        </a>
+        <a class="hl-card" href="#efficiency">
+          <div class="hl-k">Control Latency <span>→</span></div>
+          <div class="hl-val amber">9.6 ms</div>
+          <div class="hl-desc">&gt;600× faster control-plane decision vs. 6,200 ms online planners.</div>
+          <div class="hl-bar"><i style="width:96%;background:#E48A0A;--d:190ms"></i></div>
+        </a>
+        <a class="hl-card" href="#efficiency">
+          <div class="hl-k">Token Cost / Episode <span>→</span></div>
+          <div class="hl-val emerald">0 Online</div>
+          <div class="hl-desc">2.6k amortized offline (4.79M once) — 60×–223× below online agents.</div>
+          <div class="hl-bar"><i style="width:95%;background:#10b981;--d:240ms"></i></div>
+        </a>
+        <a class="hl-card" href="#real-world">
+          <div class="hl-k">Sim-to-Real Transfer <span>→</span></div>
+          <div class="hl-val purple">Unitree G1</div>
+          <div class="hl-desc">5% simulation compilation transfers zero-shot to real indoor rooms.</div>
+          <div class="hl-bar"><i style="width:88%;background:#7A4CA5;--d:290ms"></i></div>
+        </a>
+      </div>
+
+      <figure class="fig" style="margin-top:10px">
+        <div class="fig-frame">
+          <img src="assets/img/fig1.png?v=20261230a" alt="Overview of A2G: offline multi-agent compilation into a frozen policy graph for agent-free deployment">
+        </div>
+        <figcaption>
+          <b>Figure 1 · Overview of A2G.</b>
+          <i>Top:</i> Using 5% of R2R-CE training episodes, A2G compiles shared decision logic offline into a frozen policy graph G* for zero-call adaptive execution (stall recovery, uncertainty probing, and arrival gating).
+          <i>Bottom:</i> A2G leads in cross-benchmark accuracy (82.1% R2R-CE, 84.2% zero-shot RxR-CE SR) while reducing token cost by 60×–223× and control-plane latency by &gt;600×. <i>(Click any figure to zoom.)</i>
+        </figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 1: How A2G Works (PEAR .h7 Animated Comparison)
+       ====================================================================== -->
+  <section class="chap" id="method">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">1</span>How A2G works</h2>
+      <p class="stand">Compile agentic reasoning once offline—execute deterministic, adaptive local control at test time.</p>
+      <p class="lead">
+        A2G represents navigation orchestration as a hierarchical directed control-flow graph over a frozen local skill library <span class="math">S <span class="rm">=</span> S<sub>act</sub> <span class="rm">&cup;</span> S<sub>obs</sub> <span class="rm">&cup;</span> S<sub>ctrl</sub></span>. Rather than invoking a remote planning LLM at every decision point, a lightweight local executor evaluates skill outputs and routes deterministically across edges in under 10 ms.
+      </p>
+
+      <div class="anim-head">
+        <span class="anim-hint">Animated test-time control loop comparison</span>
+        <button class="rp-btn" id="rp-how" type="button">Replay</button>
+      </div>
+
+      <div class="h7 rise" id="h7-anim">
+        <div class="h7-cols" aria-hidden="true">
+          <span>Paradigm</span>
+          <span>1 · Observes</span>
+          <span>2 · Decides</span>
+          <span>3 · Acts / Recovers</span>
+          <span>4 · Runtime Cost</span>
+        </div>
+
+        <!-- Row 1: Online Agentic VLN -->
+        <div class="h7-row slow">
+          <div class="h7-who">
+            <b>Online Agentic VLN</b>
+            <span>for comparison</span>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box">
+              <span class="h7-mono">RGB frames + history</span>
+              <span>Serialized into multi-turn prompt context</span>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box slow-b">
+              <span class="h7-mono" style="color:#991b1b">Cloud LLM / VLM Call</span>
+              <span style="font-size:12px;color:#7f1d1d">Re-thinks subgoals &amp; recovery online per step</span>
+              <div class="h7-bar-track"><div class="h7-bar-fill"></div></div>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box">
+              <span class="h7-mono">LLM → Tool / VLA</span>
+              <span>Robot waits while planner generates CoT</span>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box">
+              <span class="h7-metric-pill bad">6,200 ms / decision</span>
+              <span class="h7-mono" style="color:#991b1b">155k–581k tok/ep</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: A2G (Ours) -->
+        <div class="h7-row ours">
+          <div class="h7-who">
+            <b>A2G (Ours)</b>
+            <span>Frozen Policy Graph G*</span>
+            <div class="h7-agent-strip" title="Compiled once offline by Coordinator, Subgraph & Checkpoint agents">
+              <div class="h7-agent-avatars">
+                <img src="assets/img/agents/coordinator_head.png" alt="Coordinator Agent">
+                <img src="assets/img/agents/subgraph_head.png" alt="Subgraph Agent">
+                <img src="assets/img/agents/checkpoint_head.png" alt="Checkpoint Agent">
+              </div>
+              <span class="tag-ours">Compiled Offline · 0 Online Calls</span>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box">
+              <span class="h7-mono" style="color:#1C9C8C">Monocular RGB + Odom</span>
+              <span>Local progress, margin &amp; stall telemetry</span>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box ours-b">
+              <span class="h7-mono"><span class="math">v&prime; <span class="rm">=</span> &delta;(v, l; E<sub>stat</sub>, E<sub>cond</sub>)</span></span>
+              <div class="h7-pulse-row" aria-hidden="true">
+                <span class="h7-node" style="--c:#1C9C8C"></span>
+                <span class="h7-edge e1"><i></i></span>
+                <span class="h7-node" style="--c:#23408E"></span>
+                <span class="h7-edge e2"><i></i></span>
+                <span class="h7-node" style="--c:#E48A0A"></span>
+                <span class="h7-edge e3"><i></i></span>
+                <span class="h7-node" style="--c:#7A4CA5"></span>
+              </div>
+              <span style="font-size:12px">Deterministic local edge lookup on frozen G*</span>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box h7-box-bot">
+              <img class="h7-bot-ico" src="assets/img/agents/chibi_robot.png" alt="Navigation Robot">
+              <div>
+                <span class="h7-mono" style="color:#23408E">Frozen VLN + Local Gates</span>
+                <span>Dynamic stall recovery, probing &amp; arrival guard</span>
+              </div>
+            </div>
+          </div>
+          <div class="h7-cell">
+            <div class="h7-box ours-b">
+              <span class="h7-metric-pill good">9.6 ms control</span>
+              <span class="h7-mono">0 online tokens</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details class="more">
+        <summary>Formal definition of the A2G policy graph &amp; frozen skill library</summary>
+        <div class="more-body">
+          <p>
+            An A2G policy graph is a hierarchical directed control-flow graph
+            <span class="math">G <span class="rm">=</span> (V<sub>root</sub>, E<sub>start</sub>, E<sub>cond</sub>, {G<sub>m</sub>}<sub>m=1..M</sub>, C)</span>,
+            where each modular subgraph <span class="math">G<sub>m</sub> <span class="rm">=</span> (V<sub>m</sub>, E<sub>m</sub><sup>stat</sup>, E<sub>m</sub><sup>cond</sup>, I<sub>m</sub>, O<sub>m</sub>, X<sub>m</sub>)</span> declares typed inputs <span class="math">I<sub>m</sub></span>, exported observable schemas <span class="math">O<sub>m</sub></span>, and finite exit labels <span class="math">X<sub>m</sub></span> (e.g., <code>continue</code>, <code>blocked</code>, <code>arrived</code>, <code>retry</code>, <code>candidate_stop</code>).
+          </p>
+          <p style="margin-top:10px">
+            The frozen local skill library <span class="math">S <span class="rm">=</span> S<sub>act</sub> <span class="rm">&cup;</span> S<sub>obs</sub> <span class="rm">&cup;</span> S<sub>ctrl</sub></span> combines motion/recovery skills around a single frozen monocular VLN backbone (bounded cruising, same-model multi-horizon consensus stepping, tiered obstacle escape, anchor backtracking, and physical <code>STOP</code>), local telemetry (odometry path length, displacement-to-path ratio, VLN action margin), and deterministic scalar/Boolean gates. No online planning agent or external VLM critic resides in <span class="math">S</span>.
+          </p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 2: Offline Multi-Agent Compilation (Cream Band)
+       ====================================================================== -->
+  <section class="chap band-cream" id="compilation">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">2</span>Offline Multi-Agent Compilation</h2>
+      <p class="stand">Role-scoped failure attribution and bidirectional contract negotiation evolve G* from a zero-prior seed without touching model weights.</p>
+      <p class="lead">
+        Revising a multi-subgraph policy graph from failed rollouts suffers from severe credit-assignment ambiguity: a monolithic reviser conflates motion errors, premature subgoal exits, and miscalibrated stopping thresholds. A2G decouples offline compilation into <b>Failure-Aware Context Routing</b> and <b>Bidirectional Contract Negotiation</b>, followed by paired training tournaments and monotonic Pareto promotion.
+      </p>
+
+      <!-- Interactive Protocol Stepper with Matching Fig. 2 Cute Agent Characters -->
+      <div class="proto-box">
+        <div class="proto-tabs" role="tablist" aria-label="Offline multi-agent views and protocol">
+          <button class="proto-tab active" type="button" data-proto="coord">
+            <img class="ptab-av" src="assets/img/agents/coordinator_head.png" alt="">
+            1 · Coordinator View
+          </button>
+          <button class="proto-tab" type="button" data-proto="subgraph">
+            <img class="ptab-av" src="assets/img/agents/subgraph_head.png" alt="">
+            2 · Per-Subgraph View
+          </button>
+          <button class="proto-tab" type="button" data-proto="checkpoint">
+            <img class="ptab-av" src="assets/img/agents/checkpoint_head.png" alt="">
+            3 · Checkpoint View
+          </button>
+          <button class="proto-tab" type="button" data-proto="negotiate">
+            <span class="ptab-trio" aria-hidden="true">
+              <img src="assets/img/agents/coordinator_head.png" alt="">
+              <img src="assets/img/agents/subgraph_head.png" alt="">
+              <img src="assets/img/agents/checkpoint_head.png" alt="">
+            </span>
+            4 · Bidirectional Negotiation
+          </button>
+        </div>
+        <div class="proto-grid">
+          <div class="proto-copy">
+            <div class="proto-hero" id="proto-hero"></div>
+            <div class="proto-k" id="proto-k"></div>
+            <div class="proto-title" id="proto-title"></div>
+            <p class="proto-desc" id="proto-desc"></p>
+            <div class="proto-tags" id="proto-tags"></div>
+          </div>
+          <div class="proto-vis" id="proto-vis"></div>
+        </div>
+      </div>
+
+      <figure class="fig">
+        <div class="fig-frame">
+          <img src="assets/img/fig2.png" alt="Architecture of A2G: Failure-Aware Context Routing, Bidirectional Contract Negotiation, Offline Screening, and Agent-Free Inference">
+        </div>
+        <figcaption>
+          <b>Figure 2 · Architecture of A2G.</b>
+          <b>(a)</b> Failure-Aware Context Routing projects training rollouts into Coordinator, per-subgraph, and Checkpoint views.
+          <b>(b)</b> Agents negotiate typed subgraph contracts via top-down delegation and bottom-up counter-proposals.
+          <b>(c)</b> Candidates undergo paired training tournaments and monotonic Pareto gating (with zero validation trajectory leakage).
+          <b>(d)</b> The frozen graph G* executes deterministically at deployment with zero online agent calls.
+        </figcaption>
+      </figure>
+
+      <!-- Interactive Hoverable Offline Evolution Curve (PEAR .curve style!) -->
+      <h3 class="h3"><span class="h-n">2.1</span>Offline evolution &amp; cross-backbone transfer</h3>
+      <p class="lead">
+        Starting from a zero-prior seed (<b>R0</b>) atop the lightweight frozen <b>SimpleVLN-4B</b> backbone, gated multi-agent revision steadily lifts held-out development SR from <b>67.3% → 80.9%</b> (+13.6 pp) and SPL from <b>63.1% → 73.4%</b> (+10.3 pp) while rejecting faulty edits (<b>R2</b>). Because G* captures backbone-agnostic decision logic, plugging the exact same frozen graph directly onto <b>SimpleVLN-9B</b> requires zero re-evolution and immediately achieves <b>82.1% SR</b> on R2R-CE and <b>84.2% SR</b> on RxR-CE.
+      </p>
+
+      <div class="curve-card rise">
+        <div class="curve-top">
+          <div class="curve-title">Offline Policy-Graph Evolution (SimpleVLN-4B · Hover any round to inspect)</div>
+          <div class="curve-legend">
+            <span><i class="cl-line" style="background:#059669"></i>SR (%)</span>
+            <span><i class="cl-line" style="background:#2563eb"></i>SPL (%)</span>
+            <span><b style="color:#dc2626">×</b> Gate Reject</span>
+          </div>
+        </div>
+        <div class="curve-svg-wrap">
+          <svg id="evol-svg" viewBox="0 0 760 250" role="img" aria-label="Interactive offline policy-graph evolution curve from Round 0 to Round 8"></svg>
+        </div>
+        <div class="curve-foot">
+          <span>One-time offline budget: <b>4.79M tokens</b> across R0–R8 (5% R2R-CE training split)</span>
+          <span class="curve-badge">4B G* → 9B Zero-Shot: 82.1% R2R / 84.2% RxR</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 3: Dynamic Adaptation on a Frozen Graph (PEAR #instructions .pp4!)
+       ====================================================================== -->
+  <section class="chap" id="instructions">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">3</span>Dynamic Adaptation on a Frozen Graph</h2>
+      <p class="stand">The topology is fixed at test time—yet the realized execution path branches dynamically around stalls, ambiguity, and false stops.</p>
+      <p class="lead">
+        Unlike static scripts or flat end-to-end policies, A2G’s frozen graph G* monitors local odometry and VLN action margin at every step to branch dynamically between cruising, recovery, uncertainty probing, and arrival verification—with zero online LLM calls.
+      </p>
+
+      <!-- Live Synchronized Animated Figure 3: Habitat Top-Down Trajectory <-> Frozen Policy Graph Signal -->
+      <figure class="fig" id="fig5-live">
+        <div class="f5-card">
+          <div class="f5-bar">
+            <div class="f5-status" id="f5-status">
+              <span class="f5-sdot" id="f5-sdot"></span>
+              <span class="f5-stxt" id="f5-stxt">I · LOCALISE — context → check → split → init_gate</span>
+            </div>
+            <div class="f5-ctrls">
+              <div class="f5-jumps" role="group" aria-label="Jump to execution stage">
+                <button class="f5-jbtn active" type="button" data-phase="0">Localise</button>
+                <button class="f5-jbtn" type="button" data-phase="1">Recover</button>
+                <button class="f5-jbtn" type="button" data-phase="2">Cruise + Probe</button>
+                <button class="f5-jbtn" type="button" data-phase="3">Arrive</button>
+              </div>
+              <button class="f5-cbtn" id="f5-toggle" type="button" aria-label="Pause or play animation">Pause</button>
+              <button class="f5-cbtn" id="f5-replay" type="button">Replay</button>
+            </div>
+          </div>
+
+          <div class="f5-canvas">
+            <img class="f5-base" src="assets/img/fig5_anim_base.png?v=20261229a" alt="Synchronized animation of A2G navigating a real Habitat 3D top-down environment while the execution signal traverses the frozen 4-stage policy graph G*">
+            <svg class="f5-svg" id="f5-svg" viewBox="0 0 960 325.44" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <defs>
+                <filter id="f5-orb-glow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="2.6" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+                <filter id="f5-line-glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="2.2" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+
+              <!-- ===== LEFT PANEL (a): Faint Guide + Animated VLN-Only & 4-Stage A2G Paths ===== -->
+              <g id="f5-left-guides" opacity="0.22" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M 105.13 202.96 L 106.24 198.79 L 106.24 190.16 L 106.10 189.91 L 88.72 189.29 L 86.41 188.71 L 86.41 154.18 L 87.53 150.01 L 91.85 142.54 L 94.90 139.49 L 97.06 135.75 L 100.11 132.70 L 103.85 130.54 L 108.01 129.42 L 111.75 127.26 L 115.92 126.15 L 120.24 126.15 L 145.25 119.44 L 148.99 117.29 L 152.04 114.23 L 154.20 110.50 L 155.31 106.33 L 155.31 102.01 L 154.20 97.84 L 153.70 94.10 L 150.25 91.73 L 145.94 91.73 L 148.99 91.73 L 152.46 92.84 L 153.70 97.01 L 157.44 94.85 L 155.21 103.19 L 156.33 107.35 L 171.43 133.52 L 174.48 136.57 L 189.59 162.73 L 196.29 187.75 L 204.92 202.70 L 217.13 214.91 L 220.87 217.06" stroke="#D1495B" stroke-width="1.6" stroke-dasharray="3 3"/>
+                <path d="M 105.13 202.96 L 106.24 198.79 L 106.24 194.48 L 106.24 190.16 L 106.10 189.91" stroke="#1C9C8C" stroke-width="2.6"/>
+                <path d="M 106.10 189.91 L 107.07 189.95 L 106.10 189.91 L 108.12 189.99 L 112.24 190.13 L 115.98 188.41 L 119.72 188.41 L 122.77 188.41 L 119.72 188.41 L 123.46 188.41 L 127.63 188.41" stroke="#E48A0A" stroke-width="2.6"/>
+                <path d="M 127.63 188.41 L 123.46 188.41 L 127.63 189.53 L 131.79 190.64 L 135.53 192.80 L 139.27 194.96 L 143.01 197.12 L 146.75 199.27 L 150.48 201.43 L 154.22 203.59 L 157.96 205.75 L 161.01 208.80 L 164.06 211.85 L 167.11 214.90 L 170.17 217.96 L 173.22 221.01 L 175.38 224.75 L 177.53 228.48 L 179.69 232.22 L 181.85 235.96 L 182.97 240.13 L 185.12 243.86 L 188.18 246.92 L 190.33 250.65 L 192.49 254.39 L 195.54 257.44 L 199.28 259.60" stroke="#23408E" stroke-width="2.6"/>
+                <path d="M 199.28 259.60 L 203.53 261.66 L 207.84 261.66 L 212.16 261.66 L 216.48 261.66 L 220.79 261.66 L 225.11 261.66 L 229.28 262.77" stroke="#7A4CA5" stroke-width="2.6"/>
+              </g>
+
+              <!-- Live VLN-Only failing path (white halo + red stroke) -->
+              <path id="f5-vln-halo" d="M 105.13 202.96 L 106.24 198.79 L 106.24 190.16 L 106.10 189.91 L 88.72 189.29 L 86.41 188.71 L 86.41 154.18 L 87.53 150.01 L 91.85 142.54 L 94.90 139.49 L 97.06 135.75 L 100.11 132.70 L 103.85 130.54 L 108.01 129.42 L 111.75 127.26 L 115.92 126.15 L 120.24 126.15 L 145.25 119.44 L 148.99 117.29 L 152.04 114.23 L 154.20 110.50 L 155.31 106.33 L 155.31 102.01 L 154.20 97.84 L 153.70 94.10 L 150.25 91.73 L 145.94 91.73 L 148.99 91.73 L 152.46 92.84 L 153.70 97.01 L 157.44 94.85 L 155.21 103.19 L 156.33 107.35 L 171.43 133.52 L 174.48 136.57 L 189.59 162.73 L 196.29 187.75 L 204.92 202.70 L 217.13 214.91 L 220.87 217.06" fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="f5-vln-path" d="M 105.13 202.96 L 106.24 198.79 L 106.24 190.16 L 106.10 189.91 L 88.72 189.29 L 86.41 188.71 L 86.41 154.18 L 87.53 150.01 L 91.85 142.54 L 94.90 139.49 L 97.06 135.75 L 100.11 132.70 L 103.85 130.54 L 108.01 129.42 L 111.75 127.26 L 115.92 126.15 L 120.24 126.15 L 145.25 119.44 L 148.99 117.29 L 152.04 114.23 L 154.20 110.50 L 155.31 106.33 L 155.31 102.01 L 154.20 97.84 L 153.70 94.10 L 150.25 91.73 L 145.94 91.73 L 148.99 91.73 L 152.46 92.84 L 153.70 97.01 L 157.44 94.85 L 155.21 103.19 L 156.33 107.35 L 171.43 133.52 L 174.48 136.57 L 189.59 162.73 L 196.29 187.75 L 204.92 202.70 L 217.13 214.91 L 220.87 217.06" fill="none" stroke="#D1495B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- Live 4-Stage A2G Trajectory Halos & Colored Strokes -->
+              <path id="f5-a2g-h0" d="M 105.13 202.96 L 106.24 198.79 L 106.24 194.48 L 106.24 190.16 L 106.10 189.91" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="f5-a2g-p0" d="M 105.13 202.96 L 106.24 198.79 L 106.24 194.48 L 106.24 190.16 L 106.10 189.91" fill="none" stroke="#1C9C8C" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <path id="f5-a2g-h1" d="M 106.10 189.91 L 107.07 189.95 L 106.10 189.91 L 108.12 189.99 L 112.24 190.13 L 115.98 188.41 L 119.72 188.41 L 122.77 188.41 L 119.72 188.41 L 123.46 188.41 L 127.63 188.41" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="f5-a2g-p1" d="M 106.10 189.91 L 107.07 189.95 L 106.10 189.91 L 108.12 189.99 L 112.24 190.13 L 115.98 188.41 L 119.72 188.41 L 122.77 188.41 L 119.72 188.41 L 123.46 188.41 L 127.63 188.41" fill="none" stroke="#E48A0A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <path id="f5-a2g-h2" d="M 127.63 188.41 L 123.46 188.41 L 127.63 189.53 L 131.79 190.64 L 135.53 192.80 L 139.27 194.96 L 143.01 197.12 L 146.75 199.27 L 150.48 201.43 L 154.22 203.59 L 157.96 205.75 L 161.01 208.80 L 164.06 211.85 L 167.11 214.90 L 170.17 217.96 L 173.22 221.01 L 175.38 224.75 L 177.53 228.48 L 179.69 232.22 L 181.85 235.96 L 182.97 240.13 L 185.12 243.86 L 188.18 246.92 L 190.33 250.65 L 192.49 254.39 L 195.54 257.44 L 199.28 259.60" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="f5-a2g-p2" d="M 127.63 188.41 L 123.46 188.41 L 127.63 189.53 L 131.79 190.64 L 135.53 192.80 L 139.27 194.96 L 143.01 197.12 L 146.75 199.27 L 150.48 201.43 L 154.22 203.59 L 157.96 205.75 L 161.01 208.80 L 164.06 211.85 L 167.11 214.90 L 170.17 217.96 L 173.22 221.01 L 175.38 224.75 L 177.53 228.48 L 179.69 232.22 L 181.85 235.96 L 182.97 240.13 L 185.12 243.86 L 188.18 246.92 L 190.33 250.65 L 192.49 254.39 L 195.54 257.44 L 199.28 259.60" fill="none" stroke="#23408E" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <path id="f5-a2g-h3" d="M 199.28 259.60 L 203.53 261.66 L 207.84 261.66 L 212.16 261.66 L 216.48 261.66 L 220.79 261.66 L 225.11 261.66 L 229.28 262.77" fill="none" stroke="#FFFFFF" stroke-opacity="0.9" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path id="f5-a2g-p3" d="M 199.28 259.60 L 203.53 261.66 L 207.84 261.66 L 212.16 261.66 L 216.48 261.66 L 220.79 261.66 L 225.11 261.66 L 229.28 262.77" fill="none" stroke="#7A4CA5" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+              <!-- Left Landmark Pulse Rings (Recovery edge, Consensus fork, Goal stop) -->
+              <circle id="f5-l-rec-ring" cx="106.10" cy="189.91" r="10" fill="none" stroke="#E48A0A" stroke-width="2.2" opacity="0"/>
+              <circle id="f5-l-con-ring" cx="127.63" cy="188.41" r="10" fill="none" stroke="#23408E" stroke-width="2.2" opacity="0"/>
+              <circle id="f5-l-goal-ring" cx="230.29" cy="272.81" r="11" fill="none" stroke="#169859" stroke-width="2.4" opacity="0"/>
+
+              <!-- Live Moving VLN-Only Marker & Live Moving A2G Robot Marker -->
+              <circle id="f5-vln-dot" cx="105.13" cy="202.96" r="3.4" fill="#D1495B" stroke="#FFFFFF" stroke-width="1.3"/>
+              <g id="f5-robot" filter="url(#f5-orb-glow)">
+                <circle id="f5-robot-ring" cx="105.13" cy="202.96" r="8.5" fill="none" stroke="#1C9C8C" stroke-width="2" opacity="0.65"/>
+                <circle id="f5-robot-core" cx="105.13" cy="202.96" r="4.8" fill="#1C9C8C" stroke="#FFFFFF" stroke-width="1.8"/>
+              </g>
+
+              <!-- ===== RIGHT PANEL (b): Synchronized Execution Signal Traversing Frozen G* ===== -->
+              <!-- Exact active-stage luminous track highlights (hidden except active branch) -->
+              <path id="f5-g-track0" d="M 309.60 162.41 L 476.77 162.41" fill="none" stroke="#2DD4BF" stroke-width="7.5" stroke-linecap="round" opacity="0" filter="url(#f5-line-glow)"/>
+              <path id="f5-g-track1" d="M 476.77 162.41 L 685.29 162.41 L 685.29 257.58 L 496.92 257.58 L 496.92 162.41" fill="none" stroke="#FBBF24" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" opacity="0" filter="url(#f5-line-glow)"/>
+              <path id="f5-g-track2" d="M 496.92 162.41 L 623.71 162.41 L 623.71 114.83 L 549.54 114.83 L 549.54 162.41 L 654.50 162.41 L 654.50 64.45 L 527.15 64.45 L 527.15 162.41 L 709.08 162.41" fill="none" stroke="#60A5FA" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" opacity="0" filter="url(#f5-line-glow)"/>
+              <path id="f5-g-track3" d="M 709.08 162.41 L 937.19 162.41" fill="none" stroke="#C084FC" stroke-width="7.5" stroke-linecap="round" opacity="0" filter="url(#f5-line-glow)"/>
+
+              <!-- Dynamic active station highlight ring on Panel (b) -->
+              <circle id="f5-node-ring" cx="345.22" cy="162.41" r="12" fill="none" stroke="#1C9C8C" stroke-width="2.4" opacity="0"/>
+
+              <!-- Live Synchronized Signal Orb on Panel (b) -->
+              <g id="f5-signal" filter="url(#f5-orb-glow)">
+                <circle id="f5-sig-ripple" cx="309.60" cy="162.41" r="11" fill="none" stroke="#1C9C8C" stroke-width="2.2" opacity="0.7"/>
+                <circle id="f5-sig-outer" cx="309.60" cy="162.41" r="6.8" fill="#1C9C8C" stroke="#FFFFFF" stroke-width="2.0"/>
+                <circle id="f5-sig-inner" cx="309.60" cy="162.41" r="2.4" fill="#FFFFFF"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Interactive 4-Stage Color-Coded Progress Scrubber -->
+          <div class="f5-scrub" id="f5-scrub" role="slider" aria-label="Animation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="f5-scrub-zones" aria-hidden="true">
+              <span style="width:16%;background:rgba(28,156,140,0.22)"></span>
+              <span style="width:26%;background:rgba(228,138,10,0.24)"></span>
+              <span style="width:34%;background:rgba(35,64,142,0.20)"></span>
+              <span style="width:24%;background:rgba(122,76,165,0.22)"></span>
+            </div>
+            <div class="f5-scrub-fill" id="f5-scrub-fill"></div>
+            <div class="f5-scrub-thumb" id="f5-scrub-thumb"></div>
+          </div>
+        </div>
+        <figcaption>
+          <b>Figure 3 · Live synchronized Habitat rollout &amp; execution signal on frozen policy graph G*.</b>
+          <b>(a)</b> On an unseen R2R-CE Habitat episode, VLN-Only (red) drifts into the wrong room while A2G dynamically traverses four color-coded stages—<b style="color:#1C9C8C">Localise</b>, <b style="color:#E48A0A">Recover</b> (<i>Blocked Recovery</i> at the edge), <b style="color:#23408E">Cruise</b> (<i>Consensus Probe</i>), and <b style="color:#7A4CA5">Arrive &amp; Stop</b>.
+          <b>(b)</b> In real-time sync with the robot’s trajectory, the luminous signal traces the exact active transitions, feedback loops, and arrival gates on frozen G* with zero online calls. <i>(Click any stage button or scrub the bar to inspect.)</i>
+        </figcaption>
+      </figure>
+
+      <h3 class="h3"><span class="h-n">3.1</span>Real R2R-CE Val-Unseen Rollouts: Trajectory &amp; Egocentric Video</h3>
+      <div class="anim-head">
+        <span class="anim-hint">Real R2R-CE Val-Unseen Habitat trajectories (<span style="color:#d1495b;font-weight:600">VLN-Only 9B dashed</span> vs. <span style="color:#059669;font-weight:600">A2G Frozen G*</span>) paired with A2G’s egocentric simulation videos below</span>
+        <button class="rp-btn" id="rp-scen" type="button">Replay</button>
+      </div>
+
+      <!-- 3-Panel Real R2R-CE Val-Unseen Habitat Rollout Cards + Paired A2G Videos (.pp4) -->
+      <div class="pp4 rise" id="pp4-anim">
+        <!-- Real Case 1: Ep #982 Kinematic Blockage Escape -->
+        <div class="sc-col">
+        <div class="sc-card">
+          <div class="sc-k" style="color:#b45309"><span>Real Ep. #982 · Blockage</span><span>III · RECOVER</span></div>
+          <div class="sc-t">Kinematic blockage escape</div>
+          <svg class="sc-svg" viewBox="0 0 280 185" role="img" aria-label="Real R2R-CE Episode 982 Habitat trajectory showing blocked recovery">
+            <rect x="10" y="10" width="260" height="165" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+            <line x1="78.2" y1="12" x2="78.2" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="142.3" y1="12" x2="142.3" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="206.5" y1="12" x2="206.5" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="76.2" x2="268" y2="76.2" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="140.3" x2="268" y2="140.3" stroke="#f1f5f9" stroke-width="1"/>
+            <defs><clipPath id="clip-982"><rect x="11" y="11" width="258" height="163" rx="7"/></clipPath></defs>
+            <g clip-path="url(#clip-982)">
+            <circle cx="199.6" cy="36.0" r="28.0" fill="#ecfdf5" fill-opacity="0.55" stroke="#86efac" stroke-width="1" stroke-dasharray="3 3"/>
+            <path class="sc-a2g-path" style="--plen:65" d="M 109.7 152.0 L 115.4 146.9 L 130.0 139.8 L 135.7 134.2 L 135.7 126.1" fill="none" stroke="#1C9C8C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:60" d="M 135.7 126.1 L 129.6 111.5 L 114.7 99.7" fill="none" stroke="#23408E" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:78" d="M 114.7 99.7 L 114.7 95.5 L 106.0 94.1 L 73.9 94.1 L 66.2 92.0" fill="none" stroke="#E48A0A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:81" d="M 66.2 92.0 L 60.5 86.4 L 58.4 78.6 L 60.5 70.9 L 66.2 65.2 L 87.0 53.2" fill="none" stroke="#23408E" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:105" d="M 87.0 53.2 L 133.5 40.7 L 165.6 40.7" fill="none" stroke="#7A4CA5" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-vln-path" style="--plen:99" d="M 109.7 152.0 L 135.7 134.2 L 135.7 126.1 L 129.6 111.5 L 114.7 99.7" fill="none" stroke="#d1495b" stroke-width="2.1" stroke-dasharray="4.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="sc-trigger"><circle cx="114.7" cy="97.6" r="8.5" fill="#fef3c7" fill-opacity="0.9" stroke="#e48a0a" stroke-width="1.6"/><circle cx="114.7" cy="97.6" r="3.2" fill="#e48a0a"/></g>
+            <g class="sc-trigger"><path d="M 110.5 95.5 L 118.9 103.9 M 118.9 95.5 L 110.5 103.9" stroke="#d1495b" stroke-width="2.2" stroke-linecap="round"/></g>
+            <circle cx="109.7" cy="152.0" r="5.2" fill="#ffffff" stroke="#1C9C8C" stroke-width="2.4"/>
+            <circle cx="199.6" cy="36.0" r="6.2" fill="#169859" stroke="#ffffff" stroke-width="1.6"/>
+            <circle cx="165.6" cy="40.7" r="3.6" fill="#7A4CA5" stroke="#ffffff" stroke-width="1.2"/>
+            </g>
+            <text x="18" y="25" font-size="8.2" font-weight="600" fill="#64748b" font-family="JetBrains Mono, monospace">R2R-CE Ep. #982 · x8F5xyUWy9e</text>
+            <text x="109.7" y="167.0" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1C9C8C" font-family="IBM Plex Sans, sans-serif">START</text>
+            <text x="209.6" y="39.0" text-anchor="start" font-size="8.6" font-weight="700" fill="#169859" font-family="IBM Plex Sans, sans-serif">GOAL</text>
+            <g class="sc-trigger"><text x="130.7" y="94.7" text-anchor="start" font-size="8.5" font-weight="600" fill="#d1495b" font-family="IBM Plex Sans, sans-serif">VLN-Only stalls</text></g>
+            <g class="sc-trigger">
+            <line x1="154.0" y1="122.0" x2="114.7" y2="97.6" stroke="#f59e0b" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+            <rect x="154" y="122" width="108" height="28" rx="5" fill="#fef3c7" stroke="#f59e0b" stroke-width="1"/>
+            <text x="208.0" y="133.5" text-anchor="middle" font-size="7.7" font-weight="700" fill="#92400e" font-family="IBM Plex Sans, sans-serif">blocked_recovery ×2</text>
+            <text x="208.0" y="144.0" text-anchor="middle" font-size="7.3" fill="#92400e" font-family="IBM Plex Sans, sans-serif">steps 33 &amp; 41 → escape</text>
+            </g>
+            <g opacity="0.72"><line x1="20" y1="162" x2="84.2" y2="162" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="159.5" x2="20" y2="164.5" stroke="#64748b" stroke-width="1.2"/><line x1="84.2" y1="159.5" x2="84.2" y2="164.5" stroke="#64748b" stroke-width="1.2"/><text x="52.1" y="158" text-anchor="middle" font-size="7.6" fill="#64748b" font-family="JetBrains Mono, monospace">2 m</text></g>
+          </svg>
+          <p class="sc-quote">“Exit out the door to the left… turn left, enter double wood doors, stop at the reception desk.”</p>
+          <p class="sc-desc">VLN-Only collides 474× at the doorway and times out. G* triggers <code>blocked_recovery</code> at steps 33 &amp; 41, escapes cleanly, and reaches the desk.</p>
+          <div class="sc-res"><span class="fail">VLN: ✗ NE 6.95 m</span><span class="pass">A2G: ✓ NE 1.15 m · 100% SPL</span></div>
+        </div>
+        <div class="sc-vid-card">
+          <div class="sc-vid-head"><span>A2G Egocentric Video · Ep. #982</span><span>80 steps · 0 calls</span></div>
+          <video class="sc-video" muted loop playsinline controls preload="none" poster="assets/video/sim_ep982_poster.jpg">
+            <source src="assets/video/sim_ep982_a2g.mp4" type="video/mp4">
+          </video>
+        </div>
+        </div>
+
+        <!-- Real Case 2: Ep #1209 Decision Uncertainty -->
+        <div class="sc-col">
+        <div class="sc-card">
+          <div class="sc-k" style="color:#23408E"><span>Real Ep. #1209 · Fork</span><span>II · CONSENSUS</span></div>
+          <div class="sc-t">Uncertainty-gated probing</div>
+          <svg class="sc-svg" viewBox="0 0 280 185" role="img" aria-label="Real R2R-CE Episode 1209 Habitat trajectory showing consensus probing">
+            <rect x="10" y="10" width="260" height="165" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+            <line x1="47.9" y1="12" x2="47.9" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="81.7" y1="12" x2="81.7" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="115.6" y1="12" x2="115.6" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="149.4" y1="12" x2="149.4" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="183.3" y1="12" x2="183.3" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="217.1" y1="12" x2="217.1" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="251.0" y1="12" x2="251.0" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="45.9" x2="268" y2="45.9" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="79.7" x2="268" y2="79.7" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="113.6" x2="268" y2="113.6" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="147.4" x2="268" y2="147.4" stroke="#f1f5f9" stroke-width="1"/>
+            <defs><clipPath id="clip-1209"><rect x="11" y="11" width="258" height="163" rx="7"/></clipPath></defs>
+            <g clip-path="url(#clip-1209)">
+            <circle cx="215.3" cy="60.1" r="25.4" fill="#ecfdf5" fill-opacity="0.55" stroke="#86efac" stroke-width="1" stroke-dasharray="3 3"/>
+            <path class="sc-a2g-path" style="--plen:25" d="M 62.7 64.5" fill="none" stroke="#1C9C8C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:164" d="M 62.7 64.5 L 74.1 46.8 L 89.6 40.4 L 115.0 40.4 L 131.4 36.0 L 190.6 36.0" fill="none" stroke="#23408E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:55" d="M 190.6 36.0 L 198.9 37.1 L 206.3 41.3 L 209.7 44.2 L 213.0 52.0" fill="none" stroke="#7A4CA5" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-vln-path" style="--plen:205" d="M 62.7 64.5 L 72.0 50.5 L 90.8 40.7 L 119.6 46.7 L 129.9 53.7 L 132.8 66.0 L 135.0 133.4 L 126.6 152.0" fill="none" stroke="#d1495b" stroke-width="2.1" stroke-dasharray="4.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="sc-trigger"><circle cx="71.1" cy="49.8" r="9" fill="#eff6ff" fill-opacity="0.9" stroke="#23408E" stroke-width="1.6"/><circle cx="71.1" cy="49.8" r="3.5" fill="#f59e0b"/></g>
+            <g class="sc-trigger"><path d="M 122.4 147.8 L 130.8 156.2 M 130.8 147.8 L 122.4 156.2" stroke="#d1495b" stroke-width="2.2" stroke-linecap="round"/></g>
+            <circle cx="62.7" cy="64.5" r="5.2" fill="#ffffff" stroke="#1C9C8C" stroke-width="2.4"/>
+            <circle cx="215.3" cy="60.1" r="6.2" fill="#169859" stroke="#ffffff" stroke-width="1.6"/>
+            <circle cx="213.0" cy="52.0" r="3.6" fill="#7A4CA5" stroke="#ffffff" stroke-width="1.2"/>
+            </g>
+            <text x="18" y="25" font-size="8.2" font-weight="600" fill="#64748b" font-family="JetBrains Mono, monospace">R2R-CE Ep. #1209 · QUCTc6BB5sX</text>
+            <text x="52.7" y="80.5" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1C9C8C" font-family="IBM Plex Sans, sans-serif">START</text>
+            <text x="215.3" y="77.1" text-anchor="middle" font-size="8.6" font-weight="700" fill="#169859" font-family="IBM Plex Sans, sans-serif">GOAL</text>
+            <g class="sc-trigger"><text x="130.6" y="167.0" text-anchor="middle" font-size="8.5" font-weight="600" fill="#d1495b" font-family="IBM Plex Sans, sans-serif">VLN-Only wrong hall</text></g>
+            <g class="sc-trigger">
+            <line x1="71.1" y1="108.0" x2="71.1" y2="49.8" stroke="#60a5fa" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+            <rect x="18" y="108" width="108" height="28" rx="5" fill="#eff6ff" stroke="#60a5fa" stroke-width="1"/>
+            <text x="72.0" y="119.5" text-anchor="middle" font-size="7.7" font-weight="700" fill="#1e3a8a" font-family="IBM Plex Sans, sans-serif">consensus @ step 21</text>
+            <text x="72.0" y="130.0" text-anchor="middle" font-size="7.3" fill="#1e3a8a" font-family="IBM Plex Sans, sans-serif">margin 0.06 → right hall</text>
+            </g>
+            <g opacity="0.72"><line x1="214" y1="164" x2="247.9" y2="164" stroke="#64748b" stroke-width="1.4"/><line x1="214" y1="161.5" x2="214" y2="166.5" stroke="#64748b" stroke-width="1.2"/><line x1="247.9" y1="161.5" x2="247.9" y2="166.5" stroke="#64748b" stroke-width="1.2"/><text x="230.9" y="160" text-anchor="middle" font-size="7.6" fill="#64748b" font-family="JetBrains Mono, monospace">2 m</text></g>
+          </svg>
+          <p class="sc-quote">“Turn around and enter hall on right. Go down hallway until flowers. Turn right and stop.”</p>
+          <p class="sc-desc">At low action margin (<code>0.06</code>), G* invokes <code>vla_consensus_step</code> at step 21 to stay on the true hallway, while VLN-Only branches off.</p>
+          <div class="sc-res"><span class="fail">VLN: ✗ NE 11.53 m</span><span class="pass">A2G: ✓ NE 0.50 m · 100% SPL</span></div>
+        </div>
+        <div class="sc-vid-card">
+          <div class="sc-vid-head"><span>A2G Egocentric Video · Ep. #1209</span><span>68 steps · 0 calls</span></div>
+          <video class="sc-video" muted loop playsinline controls preload="none" poster="assets/video/sim_ep1209_poster.jpg">
+            <source src="assets/video/sim_ep1209_a2g.mp4" type="video/mp4">
+          </video>
+        </div>
+        </div>
+
+        <!-- Real Case 3: Ep #248 Early-Stop Avoidance & Guarded Arrival -->
+        <div class="sc-col">
+        <div class="sc-card">
+          <div class="sc-k" style="color:#7A4CA5"><span>Real Ep. #248 · Early Stop</span><span>IV · ARRIVE &amp; STOP</span></div>
+          <div class="sc-t">Early-stop avoidance &amp; arrival</div>
+          <svg class="sc-svg" viewBox="0 0 280 185" role="img" aria-label="Real R2R-CE Episode 248 Habitat trajectory showing early-stop avoidance and arrival guard">
+            <rect x="10" y="10" width="260" height="165" rx="8" fill="#ffffff" stroke="#e2e8f0"/>
+            <line x1="51.3" y1="12" x2="51.3" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="88.5" y1="12" x2="88.5" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="125.8" y1="12" x2="125.8" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="163.1" y1="12" x2="163.1" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="200.3" y1="12" x2="200.3" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="237.6" y1="12" x2="237.6" y2="173" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="49.3" x2="268" y2="49.3" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="86.5" x2="268" y2="86.5" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="123.8" x2="268" y2="123.8" stroke="#f1f5f9" stroke-width="1"/>
+            <line x1="12" y1="161.1" x2="268" y2="161.1" stroke="#f1f5f9" stroke-width="1"/>
+            <defs><clipPath id="clip-248"><rect x="11" y="11" width="258" height="163" rx="7"/></clipPath></defs>
+            <g clip-path="url(#clip-248)">
+            <circle cx="176.3" cy="36.0" r="28.0" fill="#ecfdf5" fill-opacity="0.55" stroke="#86efac" stroke-width="1" stroke-dasharray="3 3"/>
+            <path class="sc-a2g-path" style="--plen:39" d="M 77.2 129.1 L 86.4 130.3 L 89.6 133.6" fill="none" stroke="#1C9C8C" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:85" d="M 89.6 133.6 L 92.0 137.6 L 90.8 142.1 L 94.1 138.8 L 103.2 137.6 L 114.9 117.4 L 117.3 103.8" fill="none" stroke="#23408E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-a2g-path" style="--plen:109" d="M 117.3 103.8 L 126.8 72.7 L 150.3 57.8 L 166.8 41.3" fill="none" stroke="#7A4CA5" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="sc-vln-path" style="--plen:113" d="M 77.2 129.1 L 86.4 130.3 L 92.0 137.6 L 90.8 142.1 L 86.7 144.4 L 90.8 142.1 L 90.8 146.8 L 77.8 133.8 L 75.7 143.2 L 89.3 143.2 L 93.4 145.5 L 94.6 150.0" fill="none" stroke="#d1495b" stroke-width="2.1" stroke-dasharray="4.5 3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <g class="sc-trigger"><circle cx="90.8" cy="142.1" r="8.5" fill="#f5f3ff" fill-opacity="0.9" stroke="#7A4CA5" stroke-width="1.6"/><circle cx="90.8" cy="142.1" r="3.2" fill="#7A4CA5"/></g>
+            <g class="sc-trigger"><path d="M 90.4 145.8 L 98.8 154.2 M 98.8 145.8 L 90.4 154.2" stroke="#d1495b" stroke-width="2.2" stroke-linecap="round"/></g>
+            <circle cx="77.2" cy="129.1" r="5.2" fill="#ffffff" stroke="#1C9C8C" stroke-width="2.4"/>
+            <circle cx="176.3" cy="36.0" r="6.2" fill="#169859" stroke="#ffffff" stroke-width="1.6"/>
+            <circle cx="166.8" cy="41.3" r="3.6" fill="#7A4CA5" stroke="#ffffff" stroke-width="1.2"/>
+            </g>
+            <text x="18" y="25" font-size="8.2" font-weight="600" fill="#64748b" font-family="JetBrains Mono, monospace">R2R-CE Ep. #248 · zsNo4HB9uLZ</text>
+            <text x="65.2" y="120.1" text-anchor="middle" font-size="8.6" font-weight="700" fill="#1C9C8C" font-family="IBM Plex Sans, sans-serif">START</text>
+            <text x="186.3" y="39.0" text-anchor="start" font-size="8.6" font-weight="700" fill="#169859" font-family="IBM Plex Sans, sans-serif">GOAL</text>
+            <g class="sc-trigger"><text x="106.6" y="163.0" text-anchor="start" font-size="8.5" font-weight="600" fill="#d1495b" font-family="IBM Plex Sans, sans-serif">VLN-Only early STOP</text></g>
+            <g class="sc-trigger">
+            <line x1="134.0" y1="142.0" x2="90.8" y2="142.1" stroke="#a78bfa" stroke-width="1.1" stroke-dasharray="2.5 2"/>
+            <rect x="134" y="114" width="128" height="28" rx="5" fill="#f5f3ff" stroke="#a78bfa" stroke-width="1"/>
+            <text x="198.0" y="125.5" text-anchor="middle" font-size="7.7" font-weight="700" fill="#5b21b6" font-family="IBM Plex Sans, sans-serif">probed turn → arrival_guard</text>
+            <text x="198.0" y="136.0" text-anchor="middle" font-size="7.3" fill="#5b21b6" font-family="IBM Plex Sans, sans-serif">continues past early stop</text>
+            </g>
+            <g opacity="0.72"><line x1="20" y1="163" x2="57.3" y2="163" stroke="#64748b" stroke-width="1.4"/><line x1="20" y1="160.5" x2="20" y2="165.5" stroke="#64748b" stroke-width="1.2"/><line x1="57.3" y1="160.5" x2="57.3" y2="165.5" stroke="#64748b" stroke-width="1.2"/><text x="38.6" y="159" text-anchor="middle" font-size="7.6" fill="#64748b" font-family="JetBrains Mono, monospace">2 m</text></g>
+          </svg>
+          <p class="sc-quote">“Go straight and make a sharp left then go towards the living room… NYC skyline frame.”</p>
+          <p class="sc-desc">VLN-Only stops prematurely after 4.8 m. G* resolves the low-margin sharp turn (<code>0.011</code>), cruises into the living room, and gates physical <code>STOP</code>.</p>
+          <div class="sc-res"><span class="fail">VLN: ✗ NE 7.77 m</span><span class="pass">A2G: ✓ NE 0.59 m · 91.6% SPL</span></div>
+        </div>
+        <div class="sc-vid-card">
+          <div class="sc-vid-head"><span>A2G Egocentric Video · Ep. #248</span><span>100 steps · 0 calls</span></div>
+          <video class="sc-video" muted loop playsinline controls preload="none" poster="assets/video/sim_ep248_poster.jpg">
+            <source src="assets/video/sim_ep248_a2g.mp4" type="video/mp4">
+          </video>
+        </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 4: Benchmark Performance & Ablations (Cream Band)
+       ====================================================================== -->
+  <section class="chap band-cream" id="results">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">4</span>Benchmark Results &amp; Component Ablations</h2>
+      <p class="stand">A2G surpasses both trained monocular VLN models and online agentic systems on R2R-CE—and generalizes zero-shot to RxR-CE.</p>
+
+      <div class="bench-grid">
+        <!-- Top card: Switchable R2R-CE / RxR-CE Bar Chart -->
+        <div class="bcard rise">
+          <div class="bcard-head">
+            <div>
+              <div class="bcard-t">VLN-CE Success Rate Comparison</div>
+              <div class="bcard-s" id="bench-sub">Monocular R2R-CE Val-Unseen (1,839 episodes) · Success Rate (%)</div>
+            </div>
+            <div class="seg-toggle" role="group" aria-label="Switch benchmark">
+              <button class="seg-btn active" type="button" data-split="r2r">R2R-CE</button>
+              <button class="seg-btn" type="button" data-split="rxr">RxR-CE (0-shot)</button>
+            </div>
+          </div>
+          <div class="hb" id="bench-chart"></div>
+        </div>
+
+        <!-- Bottom card: Component Ablation Bar Chart (Table 2, 65%–85% baseline) -->
+        <div class="bcard rise">
+          <div class="bcard-head">
+            <div>
+              <div class="bcard-t">Component Ablation on R2R-CE Val-Unseen</div>
+              <div class="bcard-s">All variants share frozen SimpleVLN with 0 online agent calls · Success Rate (%) &amp; SPL · Axis: 65%–85%</div>
+            </div>
+          </div>
+          <div class="hb hb-abl" id="abl-chart">
+            <div class="hb-row" data-tip-t="A2G-9B (Full)" data-tip-v="82.1% SR · 73.9% SPL" data-tip-n="NE 2.31 m · OSR 88.2% · Routing + Negotiation + Multi-Agent">
+              <div class="hb-lbl o">A2G-9B<small>Full</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:85.50%;background:#059669;--d:40ms"></div></div>
+              <div class="hb-val o">82.1% <span class="hb-delta">+5.4</span> <em>73.9 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="A2G-4B (Full)" data-tip-v="80.6% SR · 73.9% SPL" data-tip-n="NE 2.51 m · OSR 83.4% · Same frozen graph on 4B backbone">
+              <div class="hb-lbl o">A2G-4B<small>Full</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:78.00%;background:#10b981;--d:90ms"></div></div>
+              <div class="hb-val o">80.6% <em>73.9 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="w/o Contract Negotiation" data-tip-v="79.6% SR (-2.5 pp)" data-tip-n="NE 2.63 m · SPL 72.3% · Checkpoint cannot counter-propose observables/branches">
+              <div class="hb-lbl">Routing Only<small>-Negot.</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:73.00%;background:#64748b;--d:140ms"></div></div>
+              <div class="hb-val">79.6% <em>72.3 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="VLN Only (SimpleVLN)" data-tip-v="76.7% SR (-5.4 pp)" data-tip-n="NE 3.29 m · SPL 72.6% · Standalone policy without graph orchestration">
+              <div class="hb-lbl">VLN Only<small>SimpleVLN</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:58.50%;background:#94a3b8;--d:190ms"></div></div>
+              <div class="hb-val">76.7% <em>72.6 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="w/o Context Routing" data-tip-v="70.7% SR (-11.4 pp)" data-tip-n="NE 3.35 m · SPL 64.0% · Global logs conflate motion & exit errors">
+              <div class="hb-lbl">Negot. Only<small>-Routing</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:28.50%;background:#cbd5e1;--d:240ms"></div></div>
+              <div class="hb-val">70.7% <em>64.0 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="Initial Seed Graph G₀" data-tip-v="69.4% SR (-12.7 pp)" data-tip-n="NE 3.41 m · SPL 63.1% · Unrefined API-seed graph">
+              <div class="hb-lbl">Initial Graph<small>Seed R0</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:22.00%;background:#cbd5e1;--d:290ms"></div></div>
+              <div class="hb-val">69.4% <em>63.1 SPL</em></div>
+            </div>
+            <div class="hb-row" data-tip-t="Single-Agent Revision" data-tip-v="69.1% SR (-13.0 pp)" data-tip-n="NE 3.51 m · SPL 62.5% · Collapsing all roles degrades accuracy">
+              <div class="hb-lbl">Single-Agent<small>Monolithic</small></div>
+              <div class="hb-track"><div class="hb-fill" style="width:20.50%;background:#e2e8f0;--d:340ms"></div></div>
+              <div class="hb-val">69.1% <em>62.5 SPL</em></div>
+            </div>
+            <div class="hb-axis" aria-hidden="true">
+              <span></span>
+              <div class="hb-axis-ticks">
+                <span style="left:0%">65%</span>
+                <span style="left:25%">70%</span>
+                <span style="left:50%">75%</span>
+                <span style="left:75%">80%</span>
+                <span style="left:100%">85%</span>
+              </div>
+              <span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full Expandable Table 1 (Expanded by Default) -->
+      <details class="more" open>
+        <summary>View complete Table 1 (All 19 VLN-CE baselines on R2R-CE &amp; RxR-CE Val-Unseen)</summary>
+        <div class="tbl-wrap" style="margin-top:12px">
+          <table class="acad">
+            <thead>
+              <tr>
+                <th>Method</th><th>Venue</th><th>Pano</th><th>Odo</th><th>Depth</th><th>S.RGB</th>
+                <th>R2R NE↓</th><th>OSR↑</th><th>SR↑</th><th>SPL↑</th>
+                <th>RxR NE↓</th><th>SR↑</th><th>SPL↑</th><th>nDTW↑</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="grp"><td colspan="14">Trained Navigation Models</td></tr>
+              <tr><td>HPN+DN</td><td>ICCV 2021</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>6.31</td><td>40.0</td><td>36.0</td><td>34.0</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+              <tr><td>CMA</td><td>CVPR 2022</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>6.20</td><td>52.0</td><td>41.0</td><td>36.0</td><td>8.76</td><td>26.5</td><td>22.1</td><td>47.0</td></tr>
+              <tr><td>ETPNav</td><td>TPAMI 2024</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>4.71</td><td>65.0</td><td>57.0</td><td>49.0</td><td>5.64</td><td>54.7</td><td>44.8</td><td>61.9</td></tr>
+              <tr><td>HNR</td><td>CVPR 2024</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>4.42</td><td>67.0</td><td>61.0</td><td>51.0</td><td>5.50</td><td>56.3</td><td>46.7</td><td>63.5</td></tr>
+              <tr><td>NaVid</td><td>RSS 2024</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>5.47</td><td>49.0</td><td>37.0</td><td>35.0</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+              <tr><td>NaViLA</td><td>RSS 2025</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>5.22</td><td>62.5</td><td>54.0</td><td>49.0</td><td>6.77</td><td>49.3</td><td>44.0</td><td>58.8</td></tr>
+              <tr><td>StreamVLN</td><td>ICRA 2026</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>5.43</td><td>62.5</td><td>52.8</td><td>47.2</td><td>6.72</td><td>48.6</td><td>42.5</td><td>60.2</td></tr>
+              <tr><td>DualVLN</td><td>ICLR 2026</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>4.05</td><td>70.7</td><td>64.3</td><td>58.5</td><td>4.58</td><td>61.4</td><td>51.8</td><td>70.0</td></tr>
+              <tr><td>OmniNav</td><td>ICLR 2026</td><td class="ck-y">✓</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td>3.74</td><td>74.6</td><td>69.5</td><td>66.1</td><td>3.77</td><td>73.6</td><td>62.0</td><td>–</td></tr>
+              <tr><td>Efficient-VLN</td><td>arXiv 2025</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>3.29</td><td>78.2</td><td>73.2</td><td>65.0</td><td>3.18</td><td>75.6</td><td>60.0</td><td>–</td></tr>
+              <tr><td>Qwen-RobotNav</td><td>arXiv 2026</td><td class="ck-y">✓</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td>3.74</td><td>74.6</td><td>72.1</td><td>66.6</td><td>3.58</td><td>76.5</td><td>65.7</td><td>72.5</td></tr>
+              <tr><td>SimpleVLN</td><td>arXiv 2026</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>3.29</td><td>84.1</td><td>76.7</td><td>72.6</td><td>2.51</td><td>80.1</td><td>69.9</td><td>79.8</td></tr>
+              <tr class="grp"><td colspan="14">Agentic VLN Systems</td></tr>
+              <tr><td>AgenticNav</td><td>arXiv 2026</td><td class="ck-y">✓</td><td class="ck-n">–</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>5.19</td><td>65.0</td><td>55.0</td><td>48.4</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+              <tr><td>HarnessVLN</td><td>arXiv 2026</td><td class="ck-y">✓</td><td class="ck-n">–</td><td class="ck-y">✓</td><td class="ck-n">–</td><td>4.24</td><td>77.0</td><td>58.0</td><td>35.8</td><td>9.03</td><td>28.0</td><td>21.0</td><td>41.2</td></tr>
+              <tr><td>AgentVLN-3B</td><td>ECCV 2026</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td class="ck-y">✓</td><td>3.88</td><td>73.5</td><td>67.2</td><td>64.7</td><td>3.92</td><td>69.5</td><td>61.3</td><td>74.6</td></tr>
+              <tr><td>Codex CLI</td><td>–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>4.49</td><td>75.0</td><td>74.0</td><td>62.5</td><td>3.14</td><td>76.3</td><td>60.0</td><td>71.9</td></tr>
+              <tr><td>NavHarness</td><td>arXiv 2026</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-n">–</td><td class="ck-y">✓</td><td>3.27</td><td>81.5</td><td>79.0</td><td>66.6</td><td>2.42</td><td>82.5</td><td>64.7</td><td>73.8</td></tr>
+              <tr class="ours"><td>A2G (Ours)</td><td>Zero Calls</td><td class="ck-n">–</td><td class="ck-y">✓</td><td class="ck-n">–</td><td class="ck-y">✓</td><td class="best">2.31</td><td class="best">88.2</td><td class="best">82.1</td><td class="best">73.9</td><td class="best">2.19</td><td class="best">84.2</td><td class="best">71.7</td><td>73.8</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 5: Deployment Efficiency & Amortization (White Band)
+       ====================================================================== -->
+  <section class="chap" id="efficiency">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">5</span>Deployment Efficiency &amp; Amortization</h2>
+      <p class="stand">One-time offline compilation turns unbounded per-episode LLM overhead into sub-10 ms deterministic routing.</p>
+      <p class="lead">
+        The entire offline evolution to synthesize G* consumes only <b>4.79M tokens once</b>—roughly the online cost of running NavHarness on just <b>8 R2R-CE episodes</b> (or 3 RxR-CE episodes)—amortizing to <b>2.6k tokens/ep</b> across the 1,839 R2R-CE Val-Unseen episodes (60×–223× lower than online agentic counterparts) while cutting control-plane latency by over 600×.
+      </p>
+
+      <!-- Table 3 -->
+      <div class="tbl-wrap">
+        <table class="acad">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Online Calls↓</th>
+              <th>Tokens / Episode↓</th>
+              <th>Orch. Lat. (ms)↓</th>
+              <th>Wall (s) / Rel.↓</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="grp"><td colspan="5">Published Online Agentic VLN</td></tr>
+            <tr><td>NavHarness<sup>‡</sup></td><td>–</td><td>581k</td><td>–</td><td>–</td></tr>
+            <tr><td>Online Agentic (Sync)<sup>†</sup></td><td>10.7</td><td>191k</td><td>6,200</td><td>66.8 (1.51×)</td></tr>
+            <tr><td>Online Agentic (Async)<sup>†</sup></td><td>3.9</td><td>155k</td><td>–</td><td>79.1 (1.79×)</td></tr>
+            <tr class="grp"><td colspan="5">Ours on R2R-CE Val-Unseen (1,839 Episodes)</td></tr>
+            <tr><td>VLN Only (Standalone)</td><td>0</td><td>0</td><td>9.0</td><td>69.7 (1.00×)</td></tr>
+            <tr class="ours"><td>A2G (Ours)</td><td class="best">0</td><td class="best">0 <small style="font-weight:500;color:#464e59">(2.6k amortized<sup>§</sup>)</small></td><td class="best">9.6</td><td>83.2 (<span class="best">1.19×</span>)</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:12.5px;color:var(--mute);margin-top:10px;line-height:1.5">
+          <b>Table 3 · Deployment efficiency on R2R-CE Val-Unseen.</b>
+          <i>Orch. Lat.</i>: control-plane latency excluding local VLN inference.
+          <sup>†</sup>NavGPT-3 (Zhou et al., 2026); <sup>‡</sup>NavHarness (Shi et al., 2026); <sup>§</sup>4.79M one-time offline evolution tokens amortized across 1,839 episodes (0 online tokens).
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       Chapter 6: Real-World Unitree G1 Deployment (Cream Band)
+       ====================================================================== -->
+  <section class="chap band-cream" id="real-world">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">6</span>Zero-Shot Real-World Deployment on Unitree G1</h2>
+      <p class="stand">Compiled purely in simulation from 5% of R2R-CE episodes, G* transfers directly to unseen indoor rooms on a physical humanoid robot.</p>
+      <p class="lead">
+        Without any real-world fine-tuning or graph re-negotiation, the frozen policy graph executes deterministically on a local RTX 5090 server using only egocentric monocular RGB and local odometry—avoiding cloud API latency for smooth closed-loop locomotion across cluttered living rooms, narrow kitchen aisles, and natural lighting.
+      </p>
+
+      <div class="spec-strip">
+        <div class="spec-item"><span>Humanoid Platform</span><b>Unitree G1</b></div>
+        <div class="spec-item"><span>Onboard Inputs</span><b>Monocular RGB + Odom</b></div>
+        <div class="spec-item"><span>Online Cloud Calls</span><b style="color:#065f46">0 Calls / Episode</b></div>
+        <div class="spec-item"><span>Real-World Tuning</span><b>Zero-Shot Transfer</b></div>
+      </div>
+
+      <div class="g1-release-box">
+        <div class="g1-rel-body">
+          <span class="g1-rel-badge">Unitree G1 Open-Source Stack</span>
+          <p>
+            <b>We will soon open-source the complete real-world Unitree G1 humanoid deployment codebase</b>—including monocular RGB &amp; odometry streaming, the zero-call local policy-graph server, and the closed-loop humanoid locomotion interface—alongside all simulation code, compiled policy graphs, weights, and experiment logs.
+          </p>
+        </div>
+        <a class="g1-rel-btn" href="https://github.com/Liwei-Zhu/A2G" target="_blank" rel="noopener noreferrer">
+          Star on GitHub →
+        </a>
+      </div>
+
+      <figure class="fig">
+        <div class="fig-frame">
+          <img src="assets/img/fig4.png" alt="Zero-shot real-world deployment of A2G on a Unitree G1 humanoid robot in Living Room and Kitchen">
+        </div>
+        <figcaption>
+          <b>Figure 4 · Real-world closed-loop rollouts on Unitree G1.</b>
+          <b>(a)</b> <i>Living Room → Balcony</i>: walks past the dining table and sofa, executes the instructed left turn, and terminates cleanly at the balcony (see live rollout video below).
+          <b>(b)</b> <i>Hallway → Kitchen</i>: navigates around the island table into the narrow kitchen aisle and stops accurately beside the target pot on the left countertop.
+        </figcaption>
+      </figure>
+
+      <!-- 2x2 Real-World Rollout Video Grid -->
+      <div class="demo-sub" id="demo-teaser">
+        <h3 class="h3"><span class="h-n">6.1</span>Live Closed-Loop Rollout Videos</h3>
+        <div class="rw-grid" id="rw-grid">
+          <!-- Task 1: Living Room -> Balcony -->
+          <div class="rw-card" data-rw="balcony">
+            <div class="th-top">
+              <div class="th-meta">
+                <span class="th-pill"><span class="live-dot"></span>Task 1 · Living Room → Balcony</span>
+                <span class="th-chip">0 Calls</span>
+                <span class="th-time">0:00 / 1:15</span>
+              </div>
+              <div class="th-inst" aria-label="Task 1 navigation instruction">
+                <span class="th-inst-lbl">Inst.</span>
+                <span class="inst-live">
+                  <span class="inst-seg active">Go straight</span>
+                  <span class="inst-seg">past the table on the left</span>
+                  <span class="inst-seg">and the sofa on the right,</span>
+                  <span class="inst-seg">then turn left</span>
+                  <span class="inst-seg">and stop at the balcony.</span>
+                </span>
+              </div>
+            </div>
+            <div class="tz-stage">
+              <video muted loop playsinline controls preload="none" poster="assets/video/g1_balcony_poster.jpg">
+                <source src="assets/video/g1_balcony_demo.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="tz-ctrl-bar">
+              <div class="tz-chapters" role="group" aria-label="Jump to milestone">
+                <button class="ch-btn active" type="button" data-t="0">Start</button>
+                <button class="ch-btn" type="button" data-t="18">Table &amp; Sofa</button>
+                <button class="ch-btn" type="button" data-t="42">Left Turn</button>
+                <button class="ch-btn" type="button" data-t="60">Stop</button>
+              </div>
+              <div class="tz-spd" role="group" aria-label="Playback speed">
+                <button class="spd-btn" type="button" data-rate="1">1×</button>
+                <button class="spd-btn active" type="button" data-rate="1.5">1.5×</button>
+                <button class="spd-btn" type="button" data-rate="2">2×</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Task 2: Living Room -> Coffee Table -->
+          <div class="rw-card" data-rw="coffee">
+            <div class="th-top">
+              <div class="th-meta">
+                <span class="th-pill"><span class="live-dot"></span>Task 2 · Living Room → Coffee Table</span>
+                <span class="th-chip">0 Calls</span>
+                <span class="th-time">0:00 / 0:54</span>
+              </div>
+              <div class="th-inst" aria-label="Task 2 navigation instruction">
+                <span class="th-inst-lbl">Inst.</span>
+                <span class="inst-live">
+                  <span class="inst-seg active">First turn right,</span>
+                  <span class="inst-seg">then turn left past the sofa,</span>
+                  <span class="inst-seg">and stop next to the coffee table.</span>
+                </span>
+              </div>
+            </div>
+            <div class="tz-stage">
+              <video muted loop playsinline controls preload="none" poster="assets/video/g1_coffee_poster.jpg">
+                <source src="assets/video/g1_coffee_demo.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="tz-ctrl-bar">
+              <div class="tz-chapters" role="group" aria-label="Jump to milestone">
+                <button class="ch-btn active" type="button" data-t="0">Start</button>
+                <button class="ch-btn" type="button" data-t="20">Past Sofa</button>
+                <button class="ch-btn" type="button" data-t="40">Stop</button>
+              </div>
+              <div class="tz-spd" role="group" aria-label="Playback speed">
+                <button class="spd-btn" type="button" data-rate="1">1×</button>
+                <button class="spd-btn active" type="button" data-rate="1.5">1.5×</button>
+                <button class="spd-btn" type="button" data-rate="2">2×</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Task 3: Living Room -> Stool -->
+          <div class="rw-card" data-rw="stool">
+            <div class="th-top">
+              <div class="th-meta">
+                <span class="th-pill"><span class="live-dot"></span>Task 3 · Living Room → Stool</span>
+                <span class="th-chip">0 Calls</span>
+                <span class="th-time">0:00 / 1:08</span>
+              </div>
+              <div class="th-inst" aria-label="Task 3 navigation instruction">
+                <span class="th-inst-lbl">Inst.</span>
+                <span class="inst-live">
+                  <span class="inst-seg active">Go straight,</span>
+                  <span class="inst-seg">turn left past the sofa,</span>
+                  <span class="inst-seg">then go straight past the white table on the right,</span>
+                  <span class="inst-seg">and stop when you reach the stool.</span>
+                </span>
+              </div>
+            </div>
+            <div class="tz-stage">
+              <video muted loop playsinline controls preload="none" poster="assets/video/g1_stool_poster.jpg">
+                <source src="assets/video/g1_stool_demo.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="tz-ctrl-bar">
+              <div class="tz-chapters" role="group" aria-label="Jump to milestone">
+                <button class="ch-btn active" type="button" data-t="0">Start</button>
+                <button class="ch-btn" type="button" data-t="18">Left Turn</button>
+                <button class="ch-btn" type="button" data-t="40">Past Table</button>
+                <button class="ch-btn" type="button" data-t="56">Stop</button>
+              </div>
+              <div class="tz-spd" role="group" aria-label="Playback speed">
+                <button class="spd-btn" type="button" data-rate="1">1×</button>
+                <button class="spd-btn active" type="button" data-rate="1.5">1.5×</button>
+                <button class="spd-btn" type="button" data-rate="2">2×</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Task 4: Corridor -> First Door -->
+          <div class="rw-card" data-rw="corridor">
+            <div class="th-top">
+              <div class="th-meta">
+                <span class="th-pill"><span class="live-dot"></span>Task 4 · Corridor → First Door</span>
+                <span class="th-chip">0 Calls</span>
+                <span class="th-time">0:00 / 1:26</span>
+              </div>
+              <div class="th-inst" aria-label="Task 4 navigation instruction">
+                <span class="th-inst-lbl">Inst.</span>
+                <span class="inst-live">
+                  <span class="inst-seg active">Turn right</span>
+                  <span class="inst-seg">and go straight along the corridor,</span>
+                  <span class="inst-seg">then turn right</span>
+                  <span class="inst-seg">and stop next to the first door.</span>
+                </span>
+              </div>
+            </div>
+            <div class="tz-stage">
+              <video muted loop playsinline controls preload="none" poster="assets/video/g1_corridor_poster.jpg">
+                <source src="assets/video/g1_corridor_demo.mp4" type="video/mp4">
+              </video>
+            </div>
+            <div class="tz-ctrl-bar">
+              <div class="tz-chapters" role="group" aria-label="Jump to milestone">
+                <button class="ch-btn active" type="button" data-t="0">Start</button>
+                <button class="ch-btn" type="button" data-t="26">Corridor</button>
+                <button class="ch-btn" type="button" data-t="62">Right Turn</button>
+                <button class="ch-btn" type="button" data-t="75">Stop</button>
+              </div>
+              <div class="tz-spd" role="group" aria-label="Playback speed">
+                <button class="spd-btn" type="button" data-rate="1">1×</button>
+                <button class="spd-btn active" type="button" data-rate="1.5">1.5×</button>
+                <button class="spd-btn" type="button" data-rate="2">2×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       BibTeX
+       ====================================================================== -->
+  <section class="chap end-pad" id="bibtex">
+    <div class="wrap sec">
+      <h2 class="h"><span class="h-n">7</span>BibTeX</h2>
+      <div class="bib">
+        <button class="copy-btn" id="copy-bib" type="button">Copy</button>
+        <pre id="bib-code">@article{zhu2026a2g,
+  title   = {Do We Need Agents at Test Time? Rethinking Agentic Vision-and-Language Navigation},
+  author  = {Liwei Zhu and Sen Wang and Leyan Zhou and Yunfei Bao and Miao Kang and Jie Wang and Sanping Zhou},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span><b>A2G: Agents to Graphs</b> · Xi'an Jiaotong University &amp; USTC</span>
+    <span>Liwei Zhu, Sen Wang†, Leyan Zhou, Yunfei Bao, Miao Kang, Jie Wang, Sanping Zhou*</span>
+  </div>
+</footer>
+
+<!-- Floating Dark Tooltip & Fullscreen Lightbox -->
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="lb" id="lb" hidden>
+  <img id="lb-img" src="" alt="">
+  <p id="lb-cap"></p>
+</div>
+
+<script src="assets/app.js?v=20261230a"></script>
+</body>
+</html>
