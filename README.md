@@ -9,7 +9,7 @@
 <sup>†</sup>Project leader &nbsp;·&nbsp; <sup>*</sup>Corresponding author
 
 [![Project Page](https://img.shields.io/badge/Project%20Page-A2G-059669?style=for-the-badge)](https://Liwei-Zhu.github.io/A2G/)
-[![Paper](https://img.shields.io/badge/Paper-PDF-23408E?style=for-the-badge)](https://Liwei-Zhu.github.io/A2G/assets/A2G_arxiv.pdf)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.49133-B31B1B?style=for-the-badge)](https://arxiv.org/abs/2612.49133)
 [![Unitree G1 Deployment](https://img.shields.io/badge/Unitree%20G1-Real--World%20Code%20Coming%20Soon-E48A0A?style=for-the-badge)](https://Liwei-Zhu.github.io/A2G/#real-world)
 
 **Full Open-Source Release Coming Soon — Including the Complete Unitree G1 Humanoid Real-World Deployment Stack!**
@@ -50,10 +50,13 @@ Building on the observation that **while navigation tasks vary, much of their de
 ## Citation
 
 ```bibtex
-@article{zhu2026a2g,
-  title   = {Do We Need Agents at Test Time? Rethinking Agentic Vision-and-Language Navigation},
-  author  = {Liwei Zhu and Sen Wang and Leyan Zhou and Yunfei Bao and Miao Kang and Jie Wang and Sanping Zhou},
-  journal = {arXiv preprint},
-  year    = {2026}
+@misc{zhu2026needagentstesttime,
+      title={Do We Need Agents at Test Time? Rethinking Agentic Vision-and-Language Navigation},
+      author={Liwei Zhu and Sen Wang and Leyan Zhou and Yunfei Bao and Miao Kang and Jie Wang and Sanping Zhou},
+      year={2026},
+      eprint={2612.49133},
+      archivePrefix={arXiv},
+      primaryClass={cs.RO},
+      url={https://arxiv.org/abs/2612.49133},
 }
 ```
