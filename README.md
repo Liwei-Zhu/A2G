@@ -9,7 +9,7 @@
 <sup>†</sup>Project leader &nbsp;·&nbsp; <sup>*</sup>Corresponding author
 
 [![Project Page](https://img.shields.io/badge/Project%20Page-A2G-059669?style=for-the-badge)](https://Liwei-Zhu.github.io/A2G/)
-[![arXiv](https://img.shields.io/badge/arXiv-2612.49133-B31B1B?style=for-the-badge)](https://arxiv.org/abs/2612.49133)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.49133-B31B1B?style=for-the-badge)](https://arxiv.org/pdf/2612.49133)
 [![Unitree G1 Deployment](https://img.shields.io/badge/Unitree%20G1-Real--World%20Code%20Coming%20Soon-E48A0A?style=for-the-badge)](https://Liwei-Zhu.github.io/A2G/#real-world)
 
 **Full Open-Source Release Coming Soon — Including the Complete Unitree G1 Humanoid Real-World Deployment Stack!**
